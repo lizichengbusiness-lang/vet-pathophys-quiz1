@@ -21,12 +21,21 @@ header{background:#1f3560;color:#fff;padding-top:calc(16px + env(safe-area-inset
 h1{margin:0;font-size:24px;line-height:1.3}
 header p{margin:2px 0 12px;color:#c3d0ea;font-size:14px}
 nav{display:flex}
+@media(max-width:370px){nav button[role=tab]{font-size:13px}}
+#exam{grid-column:1/-1}
+.bar select#exam{flex-basis:230px}
+.gap{max-width:100%;white-space:normal}
 nav button{position:relative;flex:1;border:0;background:none;color:#c3d0ea;font-weight:600;min-height:46px;padding:0 2px;border-radius:10px 10px 0 0;white-space:nowrap}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 nav i{font-style:normal;font-size:12px;background:#f2b544;color:#2c1e00;border-radius:9px;line-height:18px;min-width:18px;padding:0 5px;position:absolute;top:1px;right:0}
 .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 10px}
 .bar select,.bar button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
 .bar [hidden]{display:none}
+@media(max-width:899px){
+ .bar:has(#exam:not([hidden])){grid-template-columns:1fr 1fr auto}
+ .bar:has(#exam:not([hidden])) select{padding:0 5px;font-size:15px}
+ .bar:has(#exam:not([hidden])) #mix{min-width:60px}
+}
 .prog{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .track{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .track div{height:100%;background:var(--ok)}
@@ -100,6 +109,7 @@ footer button{border:1px solid var(--line);background:none;border-radius:8px;min
 </div></header>
 <main class="wrap">
   <div class="bar">
+    <select id="exam" aria-label="选择病理套卷" hidden></select>
     <select id="round" aria-label="背诵轮次"></select>
     <select id="paper" aria-label="按试卷筛选"></select>
     <select id="chap" aria-label="按章节筛选"></select>
@@ -110,12 +120,13 @@ footer button{border:1px solid var(--line);background:none;border-radius:8px;min
   <div id="view" aria-live="polite"></div>
 </main>
 <footer class="wrap">
-  <p>历年考题来自 2019 至 2024 年和动医25 共 7 份回忆稿，相同题目已合并，“考过几次”按试卷份数计算。标“课件补编”的题按课件编写，标“老师重点”的题按 2021 年回忆稿所附的老师划重点整理，都不算考过。</p>
-  <p>回忆稿的选择题多数只记了考点，标有“选项补编”的题，选项是补写的。答案优先按课件编写；遗传、心肺肝肾衰竭和 AG 课件里没有，按通用教材编写，请以老师讲的为准。</p>
+  <p>“套卷”收录 2025 年 1 月 22 级病理、2024 动强病理两份回忆稿。按原稿顺序编排，题干根据考点整理，未记录的题目未补入。答案为复习参考，非官方答案。</p>
+  <p>全站共收录 9 份回忆稿，相同题目已合并，“考过几次”按试卷份数计算。标“课件补编”的题按课件编写，标“老师重点”的题按 2021 年回忆稿所附的老师划重点整理，都不算考过。</p>
+  <p>回忆稿的选择题多数只记了考点，标有“选项补编”的题，选项是补写的。原有题目优先按课件作答，课件未覆盖的内容及新收录的病理题请结合教材和课堂讲解核对。</p>
   <p>刷题记录只保存在这台设备的浏览器里。</p>
   <button id="reset">清空刷题记录</button>
 </footer>
-<script src="questions.js?v=1"></script>
+<script src="questions.js?v=2"></script>
 <script>
 const $=s=>document.querySelector(s), L="ABCDEFGH";
 // 选项按题干固定打乱，同一道题每次顺序相同
@@ -138,7 +149,7 @@ for(const x of bank){
 }
 const RN={1:"第一轮必背",2:"第二轮常考",3:"第三轮补漏"};
 const inRound=r=>bank.filter(x=>x.r&&(!r||x.r==r));
-const TABS=[["recite","背诵"],["term","名解"],["match","配伍"],["choice","选择"],["blank","填空"],["essay","大题"],["wrong","错题"]];
+const TABS=[["recite","背诵"],["exam","套卷"],["term","名解"],["match","配伍"],["choice","选择"],["blank","填空"],["essay","大题"],["wrong","错题"]];
 const NAME={term:"名词解释",choice:"单选题",match:"配伍题",blank:"填空"};
 const KEY="vet-pathophys-quiz";
 let rec={}; try{rec=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
@@ -148,18 +159,22 @@ let tab="recite",hint=false,mix=false,list=[],pos=0,open=false,picked=new Set(),
 const rich=s=>s.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
 const wrongs=()=>bank.filter(x=>rec[x.id]===0);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const source=()=>tab==="recite"?"":tab==="exam"?$("#exam").value:$("#paper").value;
+const byQuestion=new Map(bank.map(x=>[x.q,x]));
 function build(){
-  const p=tab==="recite"?"":$("#paper").value,s=$("#state").value,h=$("#chap").value;
+  const p=source(),s=$("#state").value,h=$("#chap").value;
   rounds();
-  list=(tab==="wrong"?wrongs():tab==="recite"?inRound($("#round").value):bank.filter(x=>x.t===tab)).filter(x=>(!p||x.s.includes(p))&&(!h||x.c===h)&&(tab==="wrong"||!s||(s==="new"?!(x.id in rec):rec[x.id]===0)));
-  mix?shuffle(list):list.sort((a,b)=>tab==="wrong"?0:tab==="recite"&&a.r!==b.r?a.r-b.r:b.n-a.n);
+  const pool=tab==="exam"?EXAMS[p].map(item=>byQuestion.get(item.q)):
+    tab==="wrong"?wrongs():tab==="recite"?inRound($("#round").value):bank.filter(x=>x.t===tab);
+  list=pool.filter(x=>(!p||x.s.includes(p))&&(!h||x.c===h)&&(tab==="wrong"||!s||(s==="new"?!(x.id in rec):rec[x.id]===0)));
+  if(mix)shuffle(list);else if(tab!=="exam")list.sort((a,b)=>tab==="wrong"?0:tab==="recite"&&a.r!==b.r?a.r-b.r:b.n-a.n);
   go(0);
 }
 function go(i){pos=Math.max(0,Math.min(i,list.length-1));open=hint=false;picked=new Set();sel=[];draw();if(scrollY>150)scrollTo(0,150)}
 function mark(v){rec[list[pos].id]=v;save()}
 function nav(){
   $("#nav").innerHTML=TABS.map(([k,n])=>`<button role="tab" data-tab="${k}" aria-selected="${k===tab}">${n}${k==="wrong"&&wrongs().length?`<i>${wrongs().length}</i>`:""}</button>`).join("");
-  $("#state").hidden=tab==="wrong";$("#paper").hidden=tab==="recite";$("#round").hidden=tab!=="recite";
+  $("#state").hidden=tab==="wrong";$("#exam").hidden=tab!=="exam";$("#paper").hidden=tab==="recite"||tab==="exam";$("#round").hidden=tab!=="recite";
 }
 function rounds(){
   const v=$("#round").value;
@@ -174,10 +189,13 @@ function draw(){
   $("#pbar").style.width=list.length?ok/list.length*100+"%":0;
   if(!list.length){$("#view").innerHTML=`<div class="empty">${tab==="wrong"?"这里还没有错题。<br>答错的选择题、配伍题和标记“还不会”的题会自动收进来。":"没有符合条件的题，换个筛选条件试试。"}</div>`;return}
   const x=list[pos];
-  const meta=`<div class="meta"><span>${x.t==="essay"?x.k:NAME[x.t]} ${pos+1} / ${list.length}</span>${x.n>1?`<b>考过 ${x.n} 次</b>`:""}${x.r===1?"<b>必背</b>":""}<span>${x.s.map(k=>PAPERS[k]).join("、")}</span><span>${CHAPTERS[x.c]}</span>${(x.t==="choice"||x.t==="match")&&x.n?`<span>${x.real?"原题选项":"选项补编"}</span>`:""}</div>`;
+  const entry=EXAMS[source()]?.find(y=>y.q===x.q);
+  const meta=`<div class="meta"><span>${x.t==="essay"?x.k:NAME[x.t]} ${pos+1} / ${list.length}</span>${x.n>1?`<b>考过 ${x.n} 次</b>`:""}${x.r===1?"<b>必背</b>":""}<span>${x.s.map(k=>PAPERS[k]).join("、")}</span><span>${CHAPTERS[x.c]}</span>${(x.t==="choice"||x.t==="match")&&x.n?`<span>${x.real?"原题选项":"选项补编"}</span>`:""}${entry&&x.t!=="term"?`<span>回忆稿整理</span>`:""}</div>`;
   let body="",mid="";
   if(x.t==="term"){
-    body=`<h2 class="en" lang="en">${x.q}</h2>`+(open?`<div class="ans"><h3>${x.zh}</h3><p>${x.a}</p></div>`:`<p class="note">先说出中文译名和概念，再看答案。</p>`);
+    if(entry){
+      body=`<h2>${entry.prompt}</h2>`+(open?`<div class="ans"><h3>${x.zh}</h3><p lang="en">${x.q}</p><p>${x.a}</p></div>`:`<p class="note">先回忆定义和关键词，再看答案。</p>`);
+    }else body=`<h2 class="en" lang="en">${x.q}</h2>`+(open?`<div class="ans"><h3>${x.zh}</h3><p>${x.a}</p></div>`:`<p class="note">先说出中文译名和概念，再看答案。</p>`);
   }else if(x.t==="choice"){
     body=`<h2>${x.q}</h2>`+x.o.map((o,i)=>{
       const r=x.a===i,c=picked.has(i);
@@ -194,7 +212,7 @@ function draw(){
     let n=0;
     body=`<h2>${x.q.replace(/___/g,()=>{const i=n++;return `<button class="gap" data-g="${i}" aria-label="第 ${i+1} 空">${open||picked.has(i)?x.a[i]:"点开看"}</button>`})}</h2>`+(open&&x.e?`<div class="ans"><p>${x.e}</p></div>`:"");
   }else{
-    body=`<h2>${x.q}</h2>${x.n?`<p class="note">${x.n}</p>`:""}`+(open?`<div class="ans">${x.a.map(l=>l.startsWith("## ")?`<h4>${l.slice(3)}</h4>`:`<p>${rich(l)}</p>`).join("")}</div>`:hint?`<div class="ans">${outline(x)}</div>`:`<p class="note">先在心里列出要点，再看答案。</p>`+(outline(x)?`<button class="hint" data-act="hint" data-k="H">想不起来？先看提纲</button>`:""));
+    body=`<h2>${entry?.prompt||x.q}</h2>`+(open?`<div class="ans">${x.a.map(l=>l.startsWith("## ")?`<h4>${l.slice(3)}</h4>`:`<p>${rich(l)}</p>`).join("")}</div>`:hint?`<div class="ans">${outline(x)}</div>`:`<p class="note">先在心里列出要点，再看答案。</p>`+(outline(x)?`<button class="hint" data-act="hint" data-k="H">想不起来？先看提纲</button>`:""));
   }
   if(!open) mid=x.t==="choice"||x.t==="match"?`<button class="p" data-act="submit" data-k="空格" ${ready(x)?"":"disabled"}>提交</button>`:`<button class="p" data-act="open" data-k="空格">看答案</button>`;
   const last=pos===list.length-1;
@@ -237,7 +255,14 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b||b.disabled)return;
   const d=b.dataset;
   if(e.detail)b.blur();
-  if(d.tab){tab=d.tab;build()}
+  if(d.tab){
+    if(d.tab==="exam"&&tab!=="exam"){
+      if(EXAMS[source()])$("#exam").value=source();
+      $("#chap").value=$("#state").value="";
+      if(mix){mix=false;$("#mix").setAttribute("aria-pressed",false);$("#mix").textContent="打乱"}
+    }
+    tab=d.tab;build()
+  }
   else if(d.o!==undefined){const i=+d.o;picked=new Set([i]);draw()}
   else if(d.r!==undefined){const i=+d.r,v=sel[i]||"";sel[i]=!list[pos].multi?d.l:v.includes(d.l)?v.replace(d.l,""):[...v+d.l].sort().join("");draw();$(`[data-r="${i}"][data-l="${d.l}"]`).focus({preventScroll:true})}
   else if(d.g!==undefined){if(!open){picked.add(+d.g);if(picked.size===list[pos].a.length)open=true;draw()}}
@@ -251,11 +276,17 @@ document.addEventListener("click",e=>{
   else if(b.id==="mix"){mix=!mix;b.setAttribute("aria-pressed",mix);b.textContent=mix?"还原":"打乱";build()}
   else if(b.id==="reset"&&confirm("确定清空全部刷题记录和错题？清空后不能恢复。")){rec={};save();build()}
 });
-$("#paper").innerHTML=`<option value="">全部来源</option>`+Object.entries(PAPERS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+const examCodes=Object.keys(EXAMS);
+const paperOption=k=>`<option value="${k}">${PAPERS[k]}</option>`;
+$("#exam").innerHTML=examCodes.map(paperOption).join("");
+$("#paper").innerHTML=`<option value="">全部来源</option>`+examCodes.concat(Object.keys(PAPERS).filter(k=>!EXAMS[k])).map(paperOption).join("");
+const initialExam=new URLSearchParams(location.search).get("paper");
+if(examCodes.includes(initialExam)){tab="exam";$("#exam").value=initialExam}
 $("#chap").innerHTML=`<option value="">全部章节</option>`+Object.entries(CHAPTERS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#exam").onchange=()=>{$("#exam").blur();$("#state").value=$("#chap").value="";build()};
 $("#paper").onchange=$("#chap").onchange=$("#state").onchange=$("#round").onchange=e=>{e.target.blur();build()};
 rounds();$("#round").value=String([1,2,3].find(r=>inRound(r).some(x=>rec[x.id]!==1))||"");
-$("#sub").textContent=`${bank.length} 道题 · 历年考题加课件补编 · 答案解析 · 错题本`;
+$("#sub").textContent=`${bank.length} 道题 · 9 份回忆稿 · 答案解析 · 错题本`;
 build();
 </script>
 </body>
